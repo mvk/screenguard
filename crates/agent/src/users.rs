@@ -126,6 +126,27 @@ fn parse_passwd(content: &str, min_uid: u32) -> Vec<LocalUser> {
     users
 }
 
+/// `/etc/passwd` users, then the logged-in ones (sssd/AD…) not already among
+/// them. A failed logged-in scan only logs a warning: the local list still goes out.
+pub fn scan_users(min_uid: u32) -> Result<Vec<LocalUser>> {
+    let mut users = scan_local_users(min_uid)?;
+    match scan_logged_in_users(min_uid) {
+        Ok(more) => join_users(&mut users, more),
+        Err(e) => tracing::warn!("logged-in user scan failed: {e:#}"),
+    }
+    Ok(users)
+}
+
+/// Appends the users of `more` whose uid isn't in `users` yet, so an entry
+/// from `/etc/passwd` (which knows `can_admin`) wins over a logged-in one.
+fn join_users(users: &mut Vec<LocalUser>, more: Vec<LocalUser>) {
+    for u in more {
+        if !users.iter().any(|k| k.local_uid == u.local_uid) {
+            users.push(u);
+        }
+    }
+}
+
 /// The login records file that `who` reads.
 const UTMP_PATH: &str = "/run/utmp";
 /// glibc `struct utmp` on Linux x86_64 and aarch64: 384 bytes, `ut_type` (i16)
@@ -141,7 +162,6 @@ const USER_PROCESS: i16 = 7;
 /// Same filters as [`scan_local_users`]; each user appears once however many
 /// sessions they have. `can_admin` stays unknown (local group files don't
 /// describe directory users).
-#[allow(dead_code)] // not called yet: wiring it into the user scan is a follow-up (#38)
 pub fn scan_logged_in_users(min_uid: u32) -> Result<Vec<LocalUser>> {
     let names = logged_in_usernames()?;
     Ok(users_from_names(&names, min_uid, getent_passwd))
@@ -318,6 +338,20 @@ mod tests {
             users.iter().map(|u| (u.username.as_str(), u.local_uid, u.display_name.as_str())).collect();
         assert_eq!(got, [("maxk", 1000, "Max K"), ("kid@ad.local", 133601110, "Kid")]);
         assert!(users.iter().all(|u| u.can_admin.is_none()));
+    }
+
+    #[test]
+    fn join_keeps_passwd_entries_and_adds_the_rest() {
+        let u = |uid, name: &str, admin| LocalUser {
+            local_uid: uid,
+            username: name.into(),
+            display_name: name.into(),
+            can_admin: admin,
+        };
+        let mut users = vec![u(1000, "maxk", Some(true))];
+        join_users(&mut users, vec![u(1000, "maxk", None), u(133601110, "kid@ad.local", None)]);
+        let got: Vec<(u32, Option<bool>)> = users.iter().map(|u| (u.local_uid, u.can_admin)).collect();
+        assert_eq!(got, [(1000, Some(true)), (133601110, None)]);
     }
 
     #[test]

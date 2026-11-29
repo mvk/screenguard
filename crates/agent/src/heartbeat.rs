@@ -16,7 +16,7 @@ use crate::db::{AgentMode, Db};
 use crate::dbus::{SessionEvent, SessionUsageState, uid_counts_usage};
 use crate::enforcement::{evaluate_enforcement, execute_lock, handle_midnight};
 use crate::app_usage::{AppTracker, TrackedUser, SCAN_INTERVAL as APP_SCAN_INTERVAL};
-use crate::users::{diff_users, home_dirs, scan_local_users, users_to_map};
+use crate::users::{diff_users, home_dirs, scan_users, users_to_map};
 use crate::web_filter::WebFilter;
 use crate::ws_client::{self, ConnectionEvent};
 
@@ -179,7 +179,7 @@ impl HeartbeatLoop {
         let mut active_since: HashMap<u32, Option<Instant>> = HashMap::new();
         let mut session_states: SessionStates = HashMap::new();
         let mut known_users: HashMap<u32, LocalUser> = {
-            let users = scan_local_users(self.min_uid).unwrap_or_default();
+            let users = scan_users(self.min_uid).unwrap_or_default();
             users_to_map(&users)
         };
 
@@ -1148,7 +1148,7 @@ impl HeartbeatLoop {
     }
 
     async fn send_user_list_update(&self) -> Result<()> {
-        let users = scan_local_users(self.min_uid).unwrap_or_default();
+        let users = scan_users(self.min_uid).unwrap_or_default();
         ws_client::send(
             &self.outbound_tx,
             MSG_USER_LIST_UPDATE,
@@ -1236,7 +1236,7 @@ impl HeartbeatLoop {
     }
 
     async fn maybe_rescan_users(&self, known_users: &mut HashMap<u32, LocalUser>) -> Result<()> {
-        let current = scan_local_users(self.min_uid).unwrap_or_default();
+        let current = scan_users(self.min_uid).unwrap_or_default();
         let (_added, removed_uids) = diff_users(known_users, &current);
 
         if _added.is_empty() && removed_uids.is_empty() {
