@@ -1,4 +1,4 @@
-use anyhow::Result;
+use anyhow::{Context, Result};
 use common::models::LocalUser;
 use std::collections::HashMap;
 
@@ -126,6 +126,88 @@ fn parse_passwd(content: &str, min_uid: u32) -> Vec<LocalUser> {
     users
 }
 
+/// The login records file that `who` reads.
+const UTMP_PATH: &str = "/run/utmp";
+/// glibc `struct utmp` on Linux x86_64 and aarch64: 384 bytes, `ut_type` (i16)
+/// at offset 0, `ut_user` (32 bytes, NUL-padded) at offset 44.
+const UTMP_RECORD_SIZE: usize = 384;
+const UT_USER_OFFSET: usize = 44;
+const UT_NAMESIZE: usize = 32;
+/// `ut_type` of a normal user login.
+const USER_PROCESS: i16 = 7;
+
+/// Logged-in users, local or from the directory (sssd/AD/LDAP): the equivalent
+/// of `who` for the usernames, then `getent passwd <username>` for each one.
+/// Same filters as [`scan_local_users`]; each user appears once however many
+/// sessions they have. `can_admin` stays unknown (local group files don't
+/// describe directory users).
+#[allow(dead_code)] // not called yet: wiring it into the user scan is a follow-up (#38)
+pub fn scan_logged_in_users(min_uid: u32) -> Result<Vec<LocalUser>> {
+    let names = logged_in_usernames()?;
+    Ok(users_from_names(&names, min_uid, getent_passwd))
+}
+
+/// Usernames from `/run/utmp`, in login order without duplicates. A missing
+/// file (no one logged in yet, or a system without utmp) gives an empty list.
+fn logged_in_usernames() -> Result<Vec<String>> {
+    match std::fs::read(UTMP_PATH) {
+        Ok(data) => Ok(parse_utmp_usernames(&data)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
+        Err(e) => Err(e).with_context(|| format!("reading {UTMP_PATH}")),
+    }
+}
+
+fn parse_utmp_usernames(data: &[u8]) -> Vec<String> {
+    let mut names: Vec<String> = Vec::new();
+    for rec in data.as_chunks::<UTMP_RECORD_SIZE>().0 {
+        if i16::from_ne_bytes([rec[0], rec[1]]) != USER_PROCESS {
+            continue;
+        }
+        let field = &rec[UT_USER_OFFSET..UT_USER_OFFSET + UT_NAMESIZE];
+        let end = field.iter().position(|&b| b == 0).unwrap_or(field.len());
+        let Ok(name) = std::str::from_utf8(&field[..end]) else { continue };
+        if valid_username(name) && !names.iter().any(|n| n == name) {
+            names.push(name.to_string());
+        }
+    }
+    names
+}
+
+/// Safe to pass to `getent`: not an option (`-x`), not all digits (getent would
+/// treat it as a uid), and nothing that can't be in a passwd name field.
+fn valid_username(name: &str) -> bool {
+    !name.is_empty()
+        && !name.starts_with('-')
+        && !name.bytes().all(|b| b.is_ascii_digit())
+        && !name.chars().any(|c| c == ':' || c.is_whitespace() || c.is_control())
+}
+
+/// The passwd line for `name` through NSS (`getent passwd <name>`), so sssd and
+/// other directory sources are included even from the static musl binary.
+/// `None` if the user isn't found or `getent` can't run.
+fn getent_passwd(name: &str) -> Option<String> {
+    let out = std::process::Command::new("getent").args(["passwd", name]).output().ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    String::from_utf8(out.stdout).ok()?.lines().next().map(str::to_string)
+}
+
+/// Looks up each name and keeps the entries that pass the passwd filters,
+/// matching the name asked for, one per uid.
+fn users_from_names(names: &[String], min_uid: u32, lookup: impl Fn(&str) -> Option<String>) -> Vec<LocalUser> {
+    let mut users: Vec<LocalUser> = Vec::new();
+    for name in names {
+        let Some(line) = lookup(name) else { continue };
+        for u in parse_passwd(&line, min_uid) {
+            if u.username == *name && !users.iter().any(|k| k.local_uid == u.local_uid) {
+                users.push(u);
+            }
+        }
+    }
+    users
+}
+
 /// Home directories by uid, from `/etc/passwd`.
 pub fn home_dirs() -> HashMap<u32, std::path::PathBuf> {
     std::fs::read_to_string("/etc/passwd").map(|c| parse_home_dirs(&c)).unwrap_or_default()
@@ -193,6 +275,49 @@ mod tests {
         let prev = users_to_map(&[u(Some(true))]);
         assert_eq!(diff_users(&prev, &[u(Some(true))]).0.len(), 0);
         assert_eq!(diff_users(&prev, &[u(Some(false))]).0.len(), 1);
+    }
+
+    fn utmp_record(ut_type: i16, user: &str) -> Vec<u8> {
+        let mut rec = vec![0u8; UTMP_RECORD_SIZE];
+        rec[..2].copy_from_slice(&ut_type.to_ne_bytes());
+        rec[UT_USER_OFFSET..UT_USER_OFFSET + user.len()].copy_from_slice(user.as_bytes());
+        rec
+    }
+
+    #[test]
+    fn utmp_gives_logged_in_usernames_once() {
+        let data = [
+            utmp_record(2, "reboot"),       // BOOT_TIME
+            utmp_record(7, "maxk"),         // seat0
+            utmp_record(7, "maxk"),         // tty5, same user
+            utmp_record(8, "gone"),         // DEAD_PROCESS
+            utmp_record(7, "kid@ad.local"), // sssd fully-qualified name
+            utmp_record(7, "-rf"),          // would be a getent option
+            utmp_record(7, "1000"),         // getent would read it as a uid
+        ]
+        .concat();
+        assert_eq!(parse_utmp_usernames(&data), ["maxk", "kid@ad.local"]);
+        // a trailing partial record is ignored
+        assert_eq!(parse_utmp_usernames(&data[..UTMP_RECORD_SIZE * 2 + 10]), ["maxk"]);
+    }
+
+    #[test]
+    fn logged_in_users_come_from_the_lookup() {
+        let lookup = |name: &str| match name {
+            "maxk" => Some("maxk:x:1000:1000:Max K:/home/maxk:/bin/bash".to_string()),
+            "kid@ad.local" => Some("kid@ad.local:*:133601110:133600513:Kid:/home/kid:/bin/bash".to_string()),
+            "svc" => Some("svc:x:990:990::/srv:/bin/bash".to_string()), // below min_uid
+            "locked" => Some("locked:x:1002:1002::/home/locked:/sbin/nologin".to_string()),
+            "alias" => Some("someone:x:1003:1003::/home/someone:/bin/bash".to_string()), // name mismatch
+            _ => None,
+        };
+        let names: Vec<String> =
+            ["maxk", "kid@ad.local", "svc", "locked", "alias", "unknown"].map(String::from).into();
+        let users = users_from_names(&names, 1000, lookup);
+        let got: Vec<(&str, u32, &str)> =
+            users.iter().map(|u| (u.username.as_str(), u.local_uid, u.display_name.as_str())).collect();
+        assert_eq!(got, [("maxk", 1000, "Max K"), ("kid@ad.local", 133601110, "Kid")]);
+        assert!(users.iter().all(|u| u.can_admin.is_none()));
     }
 
     #[test]
