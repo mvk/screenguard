@@ -51,3 +51,6 @@ libc = "0.2"
 
 # random (pairing code)
 rand = "0.8"
+i18n-embed = { version = "0.16.0", features = ["fluent-system"] }
+i18n-embed-fl = "0.10.1"
+rust-embed = "8.14.0"

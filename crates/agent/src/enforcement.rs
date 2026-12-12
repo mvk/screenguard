@@ -171,8 +171,8 @@ pub async fn execute_lock(
         };
         let _ = crate::dbus::send_desktop_notification(
             uid,
-            title,
-            crate::i18n::notif_lock_body(&language),
+            &title,
+            &crate::i18n::notif_lock_body(&language),
         ).await;
         tokio::time::sleep(std::time::Duration::from_secs(4)).await;
     }
