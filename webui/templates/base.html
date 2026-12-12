@@ -337,7 +337,7 @@
           <button class="btn btn-sm btn-outline-secondary dropdown-toggle"
                   type="button" data-bs-toggle="dropdown"
                   style="font-size:12px;padding:6px 10px;min-height:36px">
-            {{ t('lang.' + (session.lang or 'en')) }}
+            {{ language_name(session.lang or 'en') }}
           </button>
           <ul class="dropdown-menu dropdown-menu-end" style="min-width:130px">
             {% for code in SUPPORTED_LANGS %}
@@ -348,7 +348,7 @@
                 <button type="submit"
                         class="dropdown-item{% if (session.lang or 'en') == code %} active{% endif %}"
                         style="font-size:13px">
-                  {{ t('lang.' + code) }}
+                  {{ language_name(code) }}
                 </button>
               </form>
             </li>
