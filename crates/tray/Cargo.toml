@@ -10,3 +10,6 @@ path = "src/main.rs"
 [dependencies]
 zbus = { version = "5", default-features = false, features = ["tokio"] }
 tokio = { version = "1", features = ["rt-multi-thread", "time", "macros"] }
+i18n-embed = { version = "0.16.0", features = ["fluent-system"] }
+i18n-embed-fl = "0.10.1"
+rust-embed = "8.14.0"
