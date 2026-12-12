@@ -370,7 +370,11 @@ SGDayRules.mount(document.getElementById('windowsRules'), {
     <form method="post" action="{{ url_for('set_profile_language', profile_id=profile.id) }}"
           class="d-flex gap-2 align-items-center" style="max-width:340px">
       <select name="language" class="form-select form-select-sm">
-        {% for code in SUPPORTED_LANGS %}
+        {# Keep the profile's current language even when it isn't offered or has
+           no file here, so saving the form never silently changes it. #}
+        {% set lang_options = SUPPORTED_LANGS if not profile.language or profile.language in SUPPORTED_LANGS
+                              else SUPPORTED_LANGS + [profile.language] %}
+        {% for code in lang_options %}
           <option value="{{ code }}"
             {% if profile.language == code %}selected{% endif %}>
             {{ language_name(code) }}

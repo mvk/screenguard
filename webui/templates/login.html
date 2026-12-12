@@ -50,7 +50,7 @@
         <button class="btn btn-sm btn-outline-secondary dropdown-toggle"
                 type="button" data-bs-toggle="dropdown"
                 style="font-size:12px;padding:6px 12px">
-          {{ language_name(session.lang or 'en') }}
+          {{ language_name(current_lang()) }}
         </button>
         <ul class="dropdown-menu" style="min-width:130px">
           {% for code in SUPPORTED_LANGS %}
@@ -59,7 +59,7 @@
               <input type="hidden" name="lang" value="{{ code }}">
               <input type="hidden" name="next" value="{{ request.url }}">
               <button type="submit"
-                      class="dropdown-item{% if (session.lang or 'en') == code %} active{% endif %}"
+                      class="dropdown-item{% if current_lang() == code %} active{% endif %}"
                       style="font-size:13px">
                 {{ language_name(code) }}
               </button>

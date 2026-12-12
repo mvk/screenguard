@@ -39,6 +39,8 @@ services:
       SERVER_URL: http://127.0.0.1:8080   # server is on the same host network
       SECRET_KEY: change-me-in-production  # set a strong random value
       UI_PORT: "5000"
+      # UI_LANGUAGES: "en,hu,pl"     # languages in the menu, in this order (default: all)
+      # UI_DEFAULT_LANGUAGE: "en"     # for visitors who haven't picked one
     restart: unless-stopped
     depends_on:
       - server

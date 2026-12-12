@@ -57,10 +57,38 @@ def _load_translations():
         _TRANSLATIONS['en'] = {}
     return ['en'] + sorted(code for code in _TRANSLATIONS if code != 'en')
 
-SUPPORTED_LANGS = _load_translations()
+INSTALLED_LANGS = _load_translations()
+
+def _offered_langs(setting, installed):
+    """The languages to offer: UI_LANGUAGES (comma-separated codes, in that
+    order), keeping only installed ones. Unset, or none installed: all of them."""
+    offered = []
+    for code in (setting or '').split(','):
+        code = code.strip().lower()
+        if not code or code in offered:
+            continue
+        if code in installed:
+            offered.append(code)
+        else:
+            print(f"Warning: UI_LANGUAGES: '{code}' is not installed, skipping")
+    return offered or list(installed)
+
+def _default_lang(setting, offered):
+    """UI_DEFAULT_LANGUAGE if offered; else English if offered; else the first."""
+    code = (setting or '').strip().lower()
+    if code in offered:
+        return code
+    if code:
+        print(f"Warning: UI_DEFAULT_LANGUAGE: '{code}' is not offered, ignoring")
+    return 'en' if 'en' in offered else offered[0]
+
+SUPPORTED_LANGS = _offered_langs(os.environ.get('UI_LANGUAGES'), INSTALLED_LANGS)
+DEFAULT_LANG = _default_lang(os.environ.get('UI_DEFAULT_LANGUAGE'), SUPPORTED_LANGS)
 
 def _lang():
-    return session.get('lang', 'en') if session else 'en'
+    """The visitor's chosen language if it is still offered, else the default."""
+    lang = session.get('lang') if session else None
+    return lang if lang in SUPPORTED_LANGS else DEFAULT_LANG
 
 def t(key, **kwargs):
     """Look up a translation key in the current language, with English fallback."""
@@ -95,7 +123,9 @@ def language_name(code):
 app.jinja_env.globals['t'] = t
 app.jinja_env.globals['days'] = days
 app.jinja_env.globals['language_name'] = language_name
+app.jinja_env.globals['current_lang'] = _lang
 app.jinja_env.globals['SUPPORTED_LANGS'] = SUPPORTED_LANGS
+app.jinja_env.globals['INSTALLED_LANGS'] = INSTALLED_LANGS
 
 # ── template filters ───────────────────────────────────────────────────────────
 
@@ -883,8 +913,10 @@ def delete_profile(profile_id):
 @require_login
 def set_profile_language(profile_id):
     lang = request.form.get("language", "en")
-    if lang not in SUPPORTED_LANGS:
-        lang = "en"
+    if lang not in INSTALLED_LANGS:
+        # Only the profile's current language is offered without a file here
+        # (the agent may still know it): saving it unchanged is a no-op.
+        return redirect(url_for("profile_detail", profile_id=profile_id))
     r = api("PATCH", f"/profiles/{profile_id}", json={"language": lang})
     flash(t("flash.language_saved") if (r and r.ok) else t("flash.lock_failed"),
           "success" if (r and r.ok) else "danger")
