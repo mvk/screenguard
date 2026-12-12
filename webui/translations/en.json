@@ -182,6 +182,7 @@
   "flash.profile_delete_failed": "Delete failed.",
   "flash.language_saved": "Language preference saved.",
 
+  "language.name": "English",
   "lang.en": "English",
   "lang.es": "Español",
   "lang.fr": "Français",
