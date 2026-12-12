@@ -9,6 +9,7 @@ dependencies = [
  "anyhow",
  "chrono",
  "common",
+ "fluent-syntax",
  "futures-util",
  "i18n-embed",
  "i18n-embed-fl",
