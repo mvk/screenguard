@@ -156,3 +156,30 @@ pub fn notif_app_approved_body(lang: &str, app: &str) -> String {
 pub fn notif_app_approved_title(lang: &str) -> String {
     fl!(loader(lang), "notif-app-approved-title")
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every language folder loads and every file parses cleanly. A broken
+    /// translation would otherwise only show up as English at runtime.
+    #[test]
+    fn translations_parse() {
+        assert!(LOADER.available_languages(&Localizations).unwrap().len() > 1);
+        for file in Localizations::iter() {
+            let data = Localizations::get(&file).unwrap().data;
+            let src = std::str::from_utf8(&data).unwrap_or_else(|e| panic!("{file}: {e}"));
+            if let Err((_, errors)) = fluent_syntax::parser::parse(src) {
+                panic!("{file}: {errors:?}");
+            }
+        }
+    }
+
+    /// A profile language this build doesn't ship comes out in English.
+    #[test]
+    fn unknown_language_is_english() {
+        for lang in ["he", "", "pt_BR", "x!"] {
+            assert_eq!(notif_lock_title(lang), notif_lock_title("en"), "{lang:?}");
+        }
+    }
+}
