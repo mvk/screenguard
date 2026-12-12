@@ -373,7 +373,7 @@ SGDayRules.mount(document.getElementById('windowsRules'), {
         {% for code in SUPPORTED_LANGS %}
           <option value="{{ code }}"
             {% if profile.language == code %}selected{% endif %}>
-            {{ t('lang.' + code) }}
+            {{ language_name(code) }}
           </option>
         {% endfor %}
       </select>

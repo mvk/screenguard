@@ -23,22 +23,41 @@ app.permanent_session_lifetime = timedelta(days=30)
 
 # ── i18n ───────────────────────────────────────────────────────────────────────
 
-SUPPORTED_LANGS = ['en', 'es', 'fr', 'de', 'pt', 'pl', 'hu']
+_TRANS_DIR = os.path.join(os.path.dirname(__file__), 'translations')
 _TRANSLATIONS: dict = {}
+# File names that count as languages: en, pt-BR, zh_Hant, …
+_LANG_CODE = re.compile(r'[a-z]{2,3}(?:[-_][A-Za-z0-9]{2,8})*')
 
 def _load_translations():
-    trans_dir = os.path.join(os.path.dirname(__file__), 'translations')
-    for lang in SUPPORTED_LANGS:
-        path = os.path.join(trans_dir, f'{lang}.json')
+    """Load every translations/<code>.json. Returns the codes that loaded,
+    English first, the rest sorted by code."""
+    try:
+        files = sorted(os.listdir(_TRANS_DIR))
+    except OSError as e:
+        print(f"Warning: could not list translations: {e}")
+        files = []
+    for name in files:
+        lang, ext = os.path.splitext(name)
+        if ext != '.json':
+            continue
+        if not _LANG_CODE.fullmatch(lang):
+            print(f"Warning: skipping translations/{name}: not a language code")
+            continue
         try:
-            with open(path, encoding='utf-8') as f:
-                _TRANSLATIONS[lang] = json.load(f)
+            with open(os.path.join(_TRANS_DIR, name), encoding='utf-8') as f:
+                data = json.load(f)
         except Exception as e:
             print(f"Warning: could not load translation {lang}: {e}")
+            continue
+        if not isinstance(data, dict):
+            print(f"Warning: skipping translations/{name}: not a JSON object")
+            continue
+        _TRANSLATIONS[lang] = data
     if 'en' not in _TRANSLATIONS:
         _TRANSLATIONS['en'] = {}
+    return ['en'] + sorted(code for code in _TRANSLATIONS if code != 'en')
 
-_load_translations()
+SUPPORTED_LANGS = _load_translations()
 
 def _lang():
     return session.get('lang', 'en') if session else 'en'
@@ -64,8 +83,18 @@ def days():
     """Return localized short day names Mon…Sun."""
     return _tlist('days', ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'])
 
+def language_name(code):
+    """A language's own name for itself, from its own file's `language.name`.
+    Falls back to the legacy `lang.<code>` key, then to the code."""
+    name = _TRANSLATIONS.get(code, {}).get('language.name')
+    if name:
+        return name
+    legacy = t('lang.' + code)
+    return code if legacy == 'lang.' + code else legacy
+
 app.jinja_env.globals['t'] = t
 app.jinja_env.globals['days'] = days
+app.jinja_env.globals['language_name'] = language_name
 app.jinja_env.globals['SUPPORTED_LANGS'] = SUPPORTED_LANGS
 
 # ── template filters ───────────────────────────────────────────────────────────
