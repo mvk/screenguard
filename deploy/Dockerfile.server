@@ -1,18 +1,20 @@
 # ── Stage 1: fetch the pre-built musl binary from GitHub Releases ─────────────
 FROM alpine AS fetch
 ARG TARGETARCH
-ARG VERSION=latest
+ARG VERSION="latest"
+ARG GIT_SERVER="https://github.com"
+ARG GIT_REPO="adambie/screenguard"
 
 RUN apk add --no-cache curl
 
 RUN set -e; \
-    ARCH=$([ "$TARGETARCH" = "arm64" ] && echo "aarch64" || echo "x86_64"); \
-    if [ "$VERSION" = "latest" ]; then \
-        URL="https://github.com/adambie/screenguard/releases/latest/download/screenguard-server-${ARCH}"; \
+    ARCH=$([ "${TARGETARCH}" = "arm64" ] && echo "aarch64" || echo "x86_64"); \
+    if [ "${VERSION}" = "latest" ]; then \
+        URL="${GIT_SERVER}/${GIT_REPO}/releases/latest/download/screenguard-server-${ARCH}"; \
     else \
-        URL="https://github.com/adambie/screenguard/releases/download/${VERSION}/screenguard-server-${ARCH}"; \
+        URL="${GIT_SERVER}/${GIT_REPO}/releases/download/${VERSION}/screenguard-server-${ARCH}"; \
     fi; \
-    curl -fsSL "$URL" -o /screenguard-server; \
+    curl -fsSL "${URL}" -o /screenguard-server; \
     chmod +x /screenguard-server
 
 # ── Stage 2: minimal runtime image ────────────────────────────────────────────
