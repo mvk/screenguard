@@ -20,7 +20,7 @@ jobs:
           - aarch64-unknown-linux-musl
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: dtolnay/rust-toolchain@stable
 
@@ -54,7 +54,7 @@ jobs:
           sha256sum dist/screenguard-server-${ARCH} | awk '{print $1}' > dist/screenguard-server-${ARCH}.sha256
           sha256sum dist/screenguard-tray-${ARCH}   | awk '{print $1}' > dist/screenguard-tray-${ARCH}.sha256
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: binaries-${{ matrix.target }}
           path: dist/
@@ -64,9 +64,9 @@ jobs:
     needs: [build]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: dist/
           merge-multiple: true
@@ -84,7 +84,7 @@ jobs:
             --exclude='*.pyc' \
             -C webui .
 
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           files: dist/**
           generate_release_notes: true
@@ -97,13 +97,13 @@ jobs:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-qemu-action@v4
 
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
 
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -112,24 +112,24 @@ jobs:
       # The server image wraps the release binaries uploaded by the job above
       # (Dockerfile.server downloads them by tag), so it must run after `release`.
       - name: Server image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: deploy/Dockerfile.server
           platforms: linux/amd64,linux/arm64
-          build-args: VERSION=${{ github.ref_name }}
+          build-args: VERSION=${{ github.ref_name }} GIT_REPO=${{ github.repository }}
           push: true
           tags: |
-            ghcr.io/adambie/screenguard-server:${{ github.ref_name }}
-            ghcr.io/adambie/screenguard-server:latest
+            ghcr.io/${{ github.repository_owner }}/screenguard-server:${{ github.ref_name }}
+            ghcr.io/${{ github.repository_owner }}/screenguard-server:latest
 
       - name: Web UI image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: webui
           file: deploy/Dockerfile.webui
           platforms: linux/amd64,linux/arm64
           push: true
           tags: |
-            ghcr.io/adambie/screenguard-webui:${{ github.ref_name }}
-            ghcr.io/adambie/screenguard-webui:latest
+            ghcr.io/${{ github.repository_owner }}/screenguard-webui:${{ github.ref_name }}
+            ghcr.io/${{ github.repository_owner }}/screenguard-webui:latest

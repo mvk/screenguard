@@ -18,7 +18,7 @@
 
 services:
   server:
-    image: ghcr.io/adambie/screenguard-server:latest   # pin to e.g. ":v0.10.12" for reproducible deploys
+    image: ${REGISTRY:-ghcr.io}/${NAMESPACE:-adambie}/screenguard-server:${TAG:-latest}   # pin to e.g. ":v0.10.12" for reproducible deploys
     # To build locally instead:
     # build: { context: ., dockerfile: deploy/Dockerfile.server }
     network_mode: host
@@ -31,7 +31,7 @@ services:
     restart: unless-stopped
 
   webui:
-    image: ghcr.io/adambie/screenguard-webui:latest
+    image: ${REGISTRY:-ghcr.io}/${NAMESPACE:-adambie}/screenguard-webui:${TAG:-latest}   # pin to e.g. ":v0.10.12" for reproducible deploys
     # To build locally instead:
     # build: { context: ./webui, dockerfile: ../deploy/Dockerfile.webui }
     network_mode: host
@@ -65,7 +65,7 @@ volumes:
 #
 # services:
 #   server:
-#     image: ghcr.io/adambie/screenguard-server:latest
+#     image: ${REGISTRY:-ghcr.io}/${NAMESPACE:-adambie}/screenguard-server:${TAG:-latest}
 #     ports:
 #       - "8080:8080"    # agents connect here from the LAN
 #     volumes:
@@ -76,7 +76,7 @@ volumes:
 #     restart: unless-stopped
 #
 #   webui:
-#     image: ghcr.io/adambie/screenguard-webui:latest
+#     image: ${REGISTRY:-ghcr.io}/${NAMESPACE:-adambie}/screenguard-webui:${TAG:-latest}
 #     ports:
 #       - "5000:5000"    # admin web UI
 #     environment:
