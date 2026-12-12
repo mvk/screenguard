@@ -685,8 +685,8 @@ impl HeartbeatLoop {
                         tokio::spawn(async move {
                             let _ = crate::dbus::send_desktop_notification(
                                 uid,
-                                crate::i18n::notif_schedule_title(&lang2),
-                                crate::i18n::notif_schedule_updated(&lang2),
+                                &crate::i18n::notif_schedule_title(&lang2),
+                                &crate::i18n::notif_schedule_updated(&lang2),
                             ).await;
                         });
                     }

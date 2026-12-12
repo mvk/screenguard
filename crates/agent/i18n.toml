@@ -1,0 +1,6 @@
+# Fluent translations: i18n/<code>/agent.ftl, one folder per language.
+# Every folder found is compiled in; English is the fallback.
+fallback_language = "en"
+
+[fluent]
+assets_dir = "i18n"
