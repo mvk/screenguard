@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [devel]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  cargo-test:
+    name: cargo test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --workspace --locked
+
+  pytest:
+    name: pytest (webui)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: webui
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'  # as in deploy/Dockerfile.webui
+          cache: pip
+          cache-dependency-path: webui/requirements*.txt
+      - run: |
+          REQS=requirements-test.txt
+          [[ -r "${REQS}" ]] || {
+            echo "WARNING: requirements file ${REQS} is missing" >&2
+            exit 0
+          }
+          pip install -r "${REQS}"
+      - run: |
+          DIR="tests"
+          [[ -d "${DIR}" ]] || {
+            echo "WARNING: tests folder ${DIR} is missing" >&2
+            exit 0
+          }
+          pytest
