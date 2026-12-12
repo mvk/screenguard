@@ -51,6 +51,8 @@ services:
       SERVER_URL: http://server:8080
       SECRET_KEY: change-me-in-production
       UI_PORT: "5000"
+      # UI_LANGUAGES: "en,hu,pl"     # languages in the menu, in this order (default: all)
+      # UI_DEFAULT_LANGUAGE: "en"     # for visitors who haven't picked one
     depends_on:
       - server
     restart: unless-stopped

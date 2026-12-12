@@ -138,6 +138,8 @@ app_tracking        = true  # per-app usage reports; false = don't scan, store o
 | `DATABASE_URL` | Full database URL — overrides `db_path`. `postgres://…` for Postgres or `sqlite:/path` for SQLite |
 | `SCREENGUARD_SERVER_JWT_SECRET` | JWT signing secret |
 | `SCREENGUARD_SERVER_PORT` | Listen port — overrides `listen_port` (default: `8080`) |
+| `UI_LANGUAGES` | Web UI: languages to offer, comma-separated, in menu order (e.g. `en,hu,pl`). Unset, or none of them installed: every language in `webui/translations/` |
+| `UI_DEFAULT_LANGUAGE` | Web UI: language for visitors who haven't picked one (default: `en` if offered, else the first of `UI_LANGUAGES`) |
 
 ## Web UI without the installer
 

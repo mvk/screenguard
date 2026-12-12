@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="{{ session.lang or 'en' }}">
+<html lang="{{ current_lang() }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -337,7 +337,7 @@
           <button class="btn btn-sm btn-outline-secondary dropdown-toggle"
                   type="button" data-bs-toggle="dropdown"
                   style="font-size:12px;padding:6px 10px;min-height:36px">
-            {{ language_name(session.lang or 'en') }}
+            {{ language_name(current_lang()) }}
           </button>
           <ul class="dropdown-menu dropdown-menu-end" style="min-width:130px">
             {% for code in SUPPORTED_LANGS %}
@@ -346,7 +346,7 @@
                 <input type="hidden" name="lang" value="{{ code }}">
                 <input type="hidden" name="next" value="{{ request.url }}">
                 <button type="submit"
-                        class="dropdown-item{% if (session.lang or 'en') == code %} active{% endif %}"
+                        class="dropdown-item{% if current_lang() == code %} active{% endif %}"
                         style="font-size:13px">
                   {{ language_name(code) }}
                 </button>
